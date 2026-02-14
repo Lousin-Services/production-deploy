@@ -5,9 +5,9 @@ module.exports = {
       name: "lousin-app",
       cwd: "/root/Lousin/DeployLousin/",
       script: "./start.sh",
+      env_file: "/root/Lousin/DeployLousin/shared/.env.production",
       env: {
-        NODE_ENV: "production",
-        NEXT_PUBLIC_API_BASE_URL: "https://api.lous.in"
+        NODE_ENV: "production"
       }
     }
   ]

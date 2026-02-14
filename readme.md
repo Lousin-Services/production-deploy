@@ -1,18 +1,18 @@
 # Zero-Downtime Node.js Deploy Script (with Auto-Prune & Switch)
 
-This repository contains a **production-ready Bash deployment system** for Node.js applications, designed for **zero-downtime deployments** using [PM2](https://pm2.keymetrics.io/) and a **release rotation system**. It includes a **Switch utility** to instantly roll back or move between releases.
+This repository contains a production-focused Bash deployment system for Node.js applications, designed for zero-downtime deployments using [PM2](https://pm2.keymetrics.io/) and a release rotation system.
 
 ---
 
-## ✨ Features
+## ✨ Features (v2)
 
-- **Zero Downtime** — `pm2 startOrReload` reloads without service interruption.
-- **Atomic Deploys (Switch)** — New releases are built in separate timestamped directories; `current` symlink switches instantly after build.
-- **Switch Script** — Interactive CLI to choose a past release, run optional health checks, and atomically switch without downtime.
-- **Auto-Prune** — Removes oldest releases beyond the configured limit.
-- **Environment Isolation** — `.env.production` loaded from `shared/`.
-- **Build Once** — Installs dependencies, builds, then prunes dev dependencies.
-- **Safe Rollback** — Old releases remain until pruned; rollback is instant.
+- **Zero Downtime Reloads** — `pm2 startOrReload` restarts workers gracefully.
+- **Atomic Release Switch** — each release is built in its own timestamped directory, then activated via `current` symlink.
+- **Safe Deploy Rollback** — deployment remembers previous release and auto-rolls back if reload/health check fails.
+- **Pre/Post Health Checks** — validates the release before and after activation.
+- **Deploy Locking** — `flock` prevents concurrent deploy/switch races.
+- **Auto-Prune** — removes older releases beyond retention limit, never deleting active release.
+- **Shared Environment File** — runtime config is loaded from `shared/.env.production` through PM2 `env_file`.
 
 ---
 
@@ -35,7 +35,7 @@ This repository contains a **production-ready Bash deployment system** for Node.
 
 ## ⚙️ Configuration
 
-**deploy.sh**
+`deploy.sh`
 
 ```bash
 APP_ROOT="/root/myapp"
@@ -43,58 +43,54 @@ REPO_URL="git@github.com:user/myapp.git"
 BRANCH="main"
 NODE_VERSION="20"
 KEEP_RELEASES=5
+APP_NAME="my-app"
+ENV_FILE="$APP_ROOT/shared/.env.production"
+HEALTH_PORT=4101
+HEALTH_PATH="/"
+HEALTH_TIMEOUT_SEC=40
 ```
 
-**switch.sh**
+`switch.sh`
 
 ```bash
 APP_ROOT="/root/myapp"
-APP_NAME="myAppName"
+APP_NAME="my-app"
+DEFAULT_HEALTH_PORT=4001
+HEALTH_PATH="/"
+HEALTH_TIMEOUT_SEC=40
+```
+
+`ecosystem.config.js`
+
+```js
+env_file: "/root/myapp/shared/.env.production"
 ```
 
 ---
 
 ## 🚀 Usage
 
-### Deploy New Release
-
 ```bash
-chmod +x deploy.sh
+chmod +x deploy.sh switch.sh
 ./deploy.sh
-```
-
-### Switch Between Releases
-
-```bash
-chmod +x switch.sh
 ./switch.sh
 ```
 
-You’ll see a list of all releases, with the current one marked. The script lets you:
-
+Switch script flow:
 1. Pick a release.
-2. Optionally run a health check on a temporary port.
-3. Switch instantly by updating `current` symlink and reloading PM2.
-
----
-
-## 🔄 Webhook Integration
-
-Trigger deployments automatically via GitHub webhook by calling `deploy.sh` from a Node.js endpoint.
+2. Optionally run a temporary-port health check.
+3. Atomically switch and reload PM2.
 
 ---
 
 ## 🛡 Safety Notes
 
-- Auto-prune never deletes the active release.
-- Switch script includes optional health check before switching.
-- Manual rollback is possible by re-pointing `current` symlink and reloading PM2.
+- Deploy and switch both respect an exclusive lock (`.deploy.lock`).
+- Deploy auto-rolls back to previous release if PM2 reload or health checks fail.
+- Keep enough release history (`KEEP_RELEASES`) for quick rollback options.
 
 ---
 
 ## 📜 License
 
 MIT License — Free to use and modify.
-
-# Made with ❤️ by [Lousin Team](https://lous.in)
-
